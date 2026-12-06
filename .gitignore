@@ -1,0 +1,7 @@
+# data from MT5 and generated files
+*.db
+*.npz
+*.html
+.venv/
+__pycache__/
+.ipynb_checkpoints/
