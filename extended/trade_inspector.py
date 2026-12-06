@@ -6,7 +6,6 @@ import pandas as pd
 
 
 def convert_mt5_to_ny_time(df: pd.DataFrame, date_col: str) -> pd.DataFrame:
-    """Identyczna konwersja czasu MT5 -> Nowy Jork jak w backtester.py."""
     raw_dt = pd.to_datetime(df[date_col], errors="coerce")
     df = df.dropna(subset=[date_col]).copy()
     raw_dt = pd.to_datetime(df[date_col])
@@ -51,10 +50,6 @@ def convert_mt5_to_ny_time(df: pd.DataFrame, date_col: str) -> pd.DataFrame:
 
 
 def classify_daily_bias_detailed(d2: dict, d1: dict) -> dict:
-    """
-    Dokładne odwzorowanie funkcji classify_daily_bias_from_2_days(d2, d1) z backtester.py
-    wraz ze szczegółami każdego warunku do wizualizacji na wykresie 1D.
-    """
     h1, l1 = round(float(d2["High"]), 2), round(float(d2["Low"]), 2)
     o1, c1 = round(float(d2["Open"]), 2), round(float(d2["Close"]), 2)
 
@@ -196,10 +191,6 @@ def _build_daily_context_from_agg(daily_agg: pd.DataFrame, mode_label: str) -> d
 
 
 def _select_matching_daily_context(conn: sqlite3.Connection, rth_candles: pd.DataFrame, trades: pd.DataFrame) -> dict:
-    """
-    Automatycznie dopasowuje metodę budowania świec 1D (Pełna doba 24h vs RTH 09:00-16:00)
-    do kolumny Bias_Pattern zapisanej w powell_trades przez aktualny backtester.py.
-    """
     rth_agg = (
         rth_candles.groupby("Date_Str", sort=True)
         .agg(Open=("Open", "first"), High=("High", "max"), Low=("Low", "min"), Close=("Close", "last"), Bars=("Close", "count"))
@@ -223,7 +214,6 @@ def _select_matching_daily_context(conn: sqlite3.Connection, rth_candles: pd.Dat
         print(f"   -> Zsynchronizowano świece 1D: tryb RTH ({rth_matches}/{len(sample)} zgodnych)")
         return ctx_rth
 
-    # Sprawdzamy tryb pełnej doby (używany w nowym backtesterze z symulacją 100k)
     full_raw = pd.read_sql("SELECT * FROM intraday_1m", conn)
     for col in ["Open", "High", "Low", "Close"]:
         full_raw[col] = pd.to_numeric(full_raw[col], errors="coerce")
@@ -316,7 +306,6 @@ def build_html_inspector(max_trades_to_export: int = 350, max_skipped_to_export:
 
         daily_context_filtered = {k: v for k, v in daily_context_by_date.items() if k in needed_dates}
 
-        # Statystyki portfela $100k USD (jeśli obecne w tabeli powell_trades)
         has_account_sim = (
             not trades_sub.empty
             and "Balance_USD" in trades_sub.columns

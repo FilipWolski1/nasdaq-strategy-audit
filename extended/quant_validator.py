@@ -17,27 +17,22 @@ EULER_GAMMA = 0.5772156649015329
 
 @dataclass
 class ValidatorConfig:
-    # Pliki wejściowe wygenerowane przez backtester.py
     matrix_npz_path: str = "quant_daily_returns_matrix.npz"
     matrix_csv_path: str = "quant_daily_returns_matrix.csv"
     results_csv_path: str = "optimization_results_quant.csv"
     meta_json_path: str = "quant_metadata.json"
 
-    # Filtrowanie puli strategii przed CSCV / WFO
-    min_trades_global: int = 25          # Odrzuca strategie z mniejszą liczbą transakcji w całym okresie
+    min_trades_global: int = 25
 
-    # Parametry CSCV / PBO (S musi być parzyste: 12 -> 924 podziały, 14 -> 3432, 16 -> 12870)
     cscv_blocks_s: int = 12
 
-    # Parametry Walk-Forward (w dniach sesyjnych: ~252 = 12 mies., ~63 = 3 mies.)
     wfo_is_days: int = 252
     wfo_oos_days: int = 63
-    wfo_min_last_fold_days: int = 20     # Minimalna długość ostatniego (niepełnego) okna OOS
-    wfo_min_is_trades: int = 10          # Min. liczba transakcji strategii w oknie IS, by mogła wygrać
-    wfo_select_metric: str = "SHARPE"    # Kryterium wyboru w IS: "SHARPE" lub "NET_R"
-    wfo_ensemble_top_k: int = 5          # Porównanie z portfelem równorzędnym TOP-K zwycięzców IS
+    wfo_min_last_fold_days: int = 20
+    wfo_min_is_trades: int = 10
+    wfo_select_metric: str = "SHARPE"
+    wfo_ensemble_top_k: int = 5
 
-    # Eksport raportów z walidacji
     export_wfo_folds_csv: str = "wfo_folds_report.csv"
     export_wfo_equity_csv: str = "wfo_oos_equity.csv"
 
@@ -78,9 +73,6 @@ def load_quant_artifacts(cfg: ValidatorConfig) -> Tuple[np.ndarray, np.ndarray, 
 
 
 def compute_avg_pairwise_correlation(matrix: np.ndarray) -> float:
-    """
-    Dokładna średnia korelacja Pearsona między wszystkimi parami strategii (O(T * M)).
-    """
     t_len, m_cols = matrix.shape
     if m_cols < 2 or t_len < 3:
         return 0.0
@@ -118,7 +110,6 @@ def run_dsr_audit(valid_matrix: np.ndarray, valid_opt_df: pd.DataFrame) -> Dict[
     sr0_raw = _expected_max_sr(v_sr, float(n_valid), nd)
     sr0_eff = _expected_max_sr(v_sr, n_eff, nd)
 
-    # Przeliczenie DSR dla N surowego oraz N efektywnego (skorygowanego o korelację siatki)
     dsr_eff_list = []
     for _, row in valid_opt_df.iterrows():
         sr_d = float(row["SR_Daily"])
@@ -171,26 +162,20 @@ def run_cscv_pbo(
     s_blocks: int = 12,
     metric: str = "SHARPE",
 ) -> Dict[str, float]:
-    """
-    Dokładna, zwektoryzowana implementacja CSCV (Combinatorially Symmetric Cross-Validation)
-    wg Bailey, Borwein, Lopez de Prado, Zhu (2015).
-    """
     if s_blocks < 4 or s_blocks % 2 != 0:
         raise ValueError("Parametr cscv_blocks_s musi być liczbą parzystą >= 4.")
 
     t_total, m_strats = valid_matrix.shape
     block_len = t_total // s_blocks
     usable_t = block_len * s_blocks
-    # Przycinamy najstarsze (T mod S) dni, aby każdy z S bloków miał dokładnie tyle samo sesji
     mat = valid_matrix[t_total - usable_t :, :]
 
-    # Pre-agregacja blokowa: suma zwrotów i suma kwadratów dla każdego bloku
     reshaped = mat.reshape(s_blocks, block_len, m_strats)
-    block_sums = np.sum(reshaped, axis=1)           # (S, M)
-    block_sumsq = np.sum(reshaped * reshaped, axis=1)  # (S, M)
+    block_sums = np.sum(reshaped, axis=1)
+    block_sumsq = np.sum(reshaped * reshaped, axis=1)
 
-    total_sums = np.sum(block_sums, axis=0)         # (M,)
-    total_sumsq = np.sum(block_sumsq, axis=0)       # (M,)
+    total_sums = np.sum(block_sums, axis=0)
+    total_sumsq = np.sum(block_sumsq, axis=0)
 
     half_s = s_blocks // 2
     half_t = half_s * block_len
@@ -236,7 +221,6 @@ def run_cscv_pbo(
         oos_scores_of_winner[idx_s] = w_oos
         oos_net_r_of_winner[idx_s] = oos_sum[best_idx]
 
-        # Dokładna ranga (średnia przy remisach) z przedziału (0, 1)
         n_less = float(np.sum(oos_score < w_oos))
         n_eq = float(np.sum(oos_score == w_oos))
         avg_rank = n_less + (n_eq + 1.0) / 2.0
@@ -253,7 +237,6 @@ def run_cscv_pbo(
     mean_oos = float(np.mean(oos_scores_of_winner))
     degradation_pct = ((mean_is - mean_oos) / abs(mean_is) * 100.0) if abs(mean_is) > 1e-9 else 0.0
 
-    # Nachylenie regresji OOS względem IS
     var_is = float(np.var(is_best_scores))
     slope = float(np.cov(is_best_scores, oos_scores_of_winner)[0, 1] / var_is) if var_is > 1e-12 else 0.0
 
@@ -284,7 +267,6 @@ def run_cscv_pbo(
 
 
 def _score_matrix_window(window_mat: np.ndarray, metric: str, min_trades: int) -> Tuple[np.ndarray, np.ndarray]:
-    """Oblicza wektor metryki (SHARPE lub NET_R) dla wszystkich kolumn w danym oknie IS."""
     n_days = window_mat.shape[0]
     trade_counts = np.sum(window_mat != 0.0, axis=0)
     sums = np.sum(window_mat, axis=0)
@@ -344,11 +326,6 @@ def run_walk_forward(
     cfg: ValidatorConfig,
     mode: str = "ROLLING",
 ) -> Tuple[Dict[str, float], pd.DataFrame, pd.Series, pd.Series]:
-    """
-    Przeprowadza Walk-Forward Optimization w trybie ROLLING (przesuwne okno IS)
-    lub ANCHORED (rozszerzające się okno IS od początku historii).
-    Zwraca statystyki dla TOP-1 oraz dla portfela równorzędnego TOP-K.
-    """
     t_total = valid_matrix.shape[0]
     is_len = cfg.wfo_is_days
     oos_len = cfg.wfo_oos_days
@@ -511,7 +488,6 @@ def main():
 
     matrix, dates, combo_ids, opt_df, _ = load_quant_artifacts(cfg)
 
-    # Dopasowanie i filtrowanie ważnych kolumn (min_trades_global oraz niezerowa zmienność)
     opt_by_id = opt_df.set_index("Combo_ID")
     valid_col_indices = []
     valid_cids = []
@@ -534,17 +510,14 @@ def main():
 
     print(f"   Zakwalifikowano {len(valid_cids)} / {len(combo_ids)} strategii (Trades >= {cfg.min_trades_global}).")
 
-    # 1. AUDYT DSR
     dsr_res = run_dsr_audit(valid_matrix, valid_opt_df)
 
-    # 2. AUDYT PBO (CSCV)
     print("\n" + "=" * 96)
     print(" [2] ANALIZA PBO — PROBABILITY OF BACKTEST OVERFITTING (CSCV)")
     print("=" * 96)
     pbo_sr = run_cscv_pbo(valid_matrix, valid_combo_ids, s_blocks=cfg.cscv_blocks_s, metric="SHARPE")
     pbo_net = run_cscv_pbo(valid_matrix, valid_combo_ids, s_blocks=cfg.cscv_blocks_s, metric="NET_R")
 
-    # 3. AUDYT WALK-FORWARD (ROLLING & ANCHORED)
     print("\n" + "=" * 96)
     print(" [3] ANALIZA WALK-FORWARD (ROLLING & ANCHORED OUT-OF-SAMPLE)")
     print("=" * 96)
@@ -555,7 +528,6 @@ def main():
         valid_matrix, dates, valid_combo_ids, opt_lookup, cfg, mode="ANCHORED"
     )
 
-    # Eksport raportów WFO do CSV
     all_folds_df = pd.concat([folds_roll, folds_anch], ignore_index=True)
     all_folds_df.to_csv(cfg.export_wfo_folds_csv, index=False)
 
@@ -565,7 +537,6 @@ def main():
         eq_df[f"Cum_{col}"] = eq_df[col].cumsum().round(3)
     eq_df.to_csv(cfg.export_wfo_equity_csv)
 
-    # 4. KOŃCOWY WERDYKT
     print_final_verdict(dsr_res, pbo_sr, pbo_net, wfo_roll, wfo_anch)
     print(f"\n[INFO]: Zapisano raporty WFO -> '{cfg.export_wfo_folds_csv}' oraz '{cfg.export_wfo_equity_csv}' (czas: {time.time() - t0:.2f}s).")
 

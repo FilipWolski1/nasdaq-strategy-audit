@@ -9,9 +9,6 @@ from datetime import datetime, timedelta
 
 
 def parse_timestamp_to_utc4_ms(dt_str: str, offset_hours: float = 0.0) -> int:
-    """
-    Szybki parser daty z CSV / SQLite zwracający timestamp w milisekundach (w docelowej strefie UTC-4).
-    """
     s = dt_str.strip().replace(".", "-").replace("/", "-").replace("T", " ")
     if len(s) == 10:
         s += " 00:00:00"
@@ -28,9 +25,6 @@ def parse_timestamp_to_utc4_ms(dt_str: str, offset_hours: float = 0.0) -> int:
 
 
 def load_initial_candles(max_days_to_embed: int = 90):
-    """
-    Wczytuje świece 1M z pliku CSV w obecnym folderze (lub z bazy nasdaq_data.db, jeśli brak CSV).
-    """
     cwd = os.getcwd()
     csv_files = [
         f for f in glob.glob(os.path.join(cwd, "*.csv"))
@@ -40,7 +34,6 @@ def load_initial_candles(max_days_to_embed: int = 90):
     rows = []
     source_name = "Demo NASDAQ 1M (Wczytaj własny plik CSV przyciskiem u góry)"
 
-    # 1. Próba wczytania z pliku CSV w folderze
     if csv_files:
         csv_path = max(csv_files, key=os.path.getmtime)
         source_name = os.path.basename(csv_path)
@@ -71,7 +64,6 @@ def load_initial_candles(max_days_to_embed: int = 90):
         except Exception as e:
             print(f"[OSTRZEŻENIE]: Błąd odczytu CSV ({e}).")
 
-    # 2. Fallback: baza nasdaq_data.db (jeśli istnieje w folderze)
     db_path = os.path.join(cwd, "nasdaq_data.db")
     if not rows and os.path.exists(db_path):
         print("[1/3] Brak pliku CSV – wczytywanie świec 1M z bazy SQLite 'nasdaq_data.db'...")
