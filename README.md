@@ -6,9 +6,9 @@ Short answer: it's not real. The best version looks good in the backtest, but it
 
 ## The strategy
 
-Right after 10:00 NY the price often makes a quick move away from the 10:00 open (a stop hunt) and then reverses back through it. The idea is to wait for the price to come back to the 10:00 open level and enter in the direction of the reversal. The stop loss goes behind the fake move and the take profit is a fixed multiple of the risk (for example 3.5R).
+Right after 10:00 NY the price often makes a quick move away from the 10:00 open (a stop hunt) and then reverses back through it. The idea is to wait for the price to come back to the 10:00 open level and enter in the direction of the reversal. The stop loss goes behind the fake move and the take profit is a fixed multiple of the risk (4R in the best version).
 
-R is the amount I risk on one trade. +3.5R means I made 3.5 times what I risked, -1R means I hit the stop.
+R is the amount I risk on one trade. +4R means I made 4 times what I risked, -1R means I hit the stop.
 
 ## Data
 
@@ -27,7 +27,7 @@ The raw data isn't in this repo. `data/best_strategy_trades.csv` has all 216 tra
 - max drawdown 21R and the longest losing streak was 16 trades
 - Sharpe ratio about 0.8
 - t-test p = 0.046 and a bootstrap 95% interval for the average result from -0.03R to +0.53R, so it's not clearly above zero
-- 2022-2024: +0.50R per trade, 2025-2026: -0.06R per trade
+- 2022-2024: +0.50R per trade, 2025-2026: -0.05R per trade
 
 The p-value looks significant at first, but this version was picked as the best of 3456. If you test that many, some will pass a 5% test just by luck, so it doesn't prove anything.
 
